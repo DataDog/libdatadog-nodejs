@@ -16,11 +16,13 @@ try {
     version: '2',
     supportedConfigurations: {
       DD_MODE: [{ type: 'string', default: 'info', allowed: 'info|debug' }],
+      DD_UNUSED: [{ type: 'boolean' }],
     },
   }))
   const request = {
     version: 1,
     operation: 'initialize',
+    resolved_only: true,
     manifest: { kind: 'path', value: manifest },
     inputs: {
       report_sources: true,
@@ -50,6 +52,8 @@ try {
   const resolve = Buffer.from(JSON.stringify({ version: 1, operation: 'resolve', inputs: {} }))
   const defaults = JSON.parse(resolver.request(resolve))
   assert.strictEqual(defaults.status, 'complete')
+  assert.strictEqual(defaults.settings.length, 2)
+  assert.strictEqual(defaults.settings[1].resolved, null)
   assert.deepStrictEqual(defaults.settings[0].resolved, {
     value: { kind: 'string', value: 'info' },
     origin: 'default',
