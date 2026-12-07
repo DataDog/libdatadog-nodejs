@@ -93,6 +93,7 @@ server.listen(async () => {
 
   await testReceiverValidation()
   await testSegfault()
+  await testWasmOobThenSegfault()
   await testUnhandledError('uncaught-exception', 'app-uncaught-exception', {
     expectedType: 'TypeError',
     expectedMessage: 'something went wrong',
@@ -200,6 +201,15 @@ async function testSegfault () {
   assert(tags.includes('profiler_serializing:1'), '[segfault] Expected profiler_serializing:1 tag not found.')
 }
 
+async function testWasmOobThenSegfault () {
+  console.log('Running test: testWasmOobThenSegfault')
+
+  const reports = await runAppCollectingReports('app-wasm-oob-then-seg-fault')
+
+  assert.strictEqual(reports.length, 1, `[wasm-oob] Expected 1 crash report, got ${reports.length}.`)
+  assert(reports[0].tags.includes('profiler_serializing:1'), '[wasm-oob] Expected the report of the real crash.')
+}
+
 async function testUnhandledError (label, script, { expectedType, expectedMessage, expectedFrame }) {
   console.log('Running test: testUnhandledError', label)
 
@@ -259,6 +269,35 @@ function runApp (script) {
       clearTimeout(closeTimer)
       done = true
     }
+  })
+}
+
+/**
+ * Runs the app to its end and returns every crash report it sent.
+ * @param {string} script
+ * @returns {Promise<{ logPayload: object, tags: string[] }[]>}
+ */
+function runAppCollectingReports (script) {
+  return new Promise((resolve, reject) => {
+    const reports = []
+    currentTest = (logPayload, tags) => reports.push({ logPayload, tags })
+
+    const child = exec(`node ${script}`, getExecOptions({
+      env: { ...process.env, PORT },
+    }))
+
+    child.on('error', (err) => {
+      currentTest = undefined
+      reject(new Error(`Child process for "${script}" failed to start`, { cause: err }))
+    })
+
+    child.on('close', () => {
+      // Grace period for a crash report sent just before the process died.
+      setTimeout(() => {
+        currentTest = undefined
+        resolve(reports)
+      }, 2000)
+    })
   })
 }
 

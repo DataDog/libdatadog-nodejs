@@ -3,6 +3,56 @@ use napi_derive::napi;
 
 mod unhandled_exception;
 
+#[cfg(unix)]
+mod wasm_trap_filter {
+    use libdd_crashtracker::SignalFilterAction;
+    use std::ffi::{c_int, c_void};
+    use std::sync::OnceLock;
+
+    /// `bool v8::TryHandleWebAssemblyTrapPosix(int, siginfo_t*, void*)`, exported by Node.js.
+    type TryHandleWasmTrapFn =
+        unsafe extern "C" fn(c_int, *mut libc::siginfo_t, *mut c_void) -> bool;
+
+    #[cfg(target_os = "linux")]
+    const SYMBOL: &[u8] = b"_ZN2v829TryHandleWebAssemblyTrapPosixEiP9siginfo_tPv\0";
+    #[cfg(target_os = "macos")]
+    const SYMBOL: &[u8] = b"_ZN2v829TryHandleWebAssemblyTrapPosixEiP9__siginfoPv\0";
+
+    static TRY_HANDLE_WASM_TRAP: OnceLock<Option<TryHandleWasmTrapFn>> = OnceLock::new();
+
+    fn resolve() -> Option<TryHandleWasmTrapFn> {
+        // SAFETY: dlsym with RTLD_DEFAULT and a NUL-terminated name. A non-null result is V8's
+        // exported function, which has the signature above.
+        let ptr = unsafe { libc::dlsym(libc::RTLD_DEFAULT, SYMBOL.as_ptr().cast()) };
+        if ptr.is_null() {
+            None
+        } else {
+            Some(unsafe { std::mem::transmute::<*mut c_void, TryHandleWasmTrapFn>(ptr) })
+        }
+    }
+
+    /// Lets V8 recover WebAssembly out-of-bounds traps before crashtracker reports a crash.
+    unsafe extern "C" fn filter(
+        signum: i32,
+        sig_info: *mut libc::siginfo_t,
+        ucontext: *mut c_void,
+    ) -> SignalFilterAction {
+        // `register` resolves the symbol before the handler is installed, so `get` only reads.
+        if let Some(Some(f)) = TRY_HANDLE_WASM_TRAP.get() {
+            if f(signum, sig_info, ucontext) {
+                return SignalFilterAction::HandledReturnImmediately;
+            }
+        }
+        SignalFilterAction::ReportCrash
+    }
+
+    pub fn register() {
+        TRY_HANDLE_WASM_TRAP.get_or_init(resolve);
+        // Only fails for a null callback, which `filter` is not.
+        let _ = libdd_crashtracker::register_signal_filter_callback(filter);
+    }
+}
+
 /// Ensures that if signals is empty, default signals are applied.
 /// This is necessary because NAPI deserialization bypasses the
 /// CrashtrackerConfiguration::new() constructor where the default
@@ -31,6 +81,9 @@ pub fn init(
     let metadata = env.from_js_value(metadata)?;
 
     let config = apply_default_signals(config);
+
+    #[cfg(unix)]
+    wasm_trap_filter::register();
 
     libdd_crashtracker::init(config, receiver_config, metadata).unwrap();
 

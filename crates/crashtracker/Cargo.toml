@@ -14,8 +14,11 @@ path = "src/bin/receiver.rs"
 
 [dependencies]
 anyhow = "1"
-libdd-crashtracker = { git = "https://github.com/DataDog/libdatadog.git", tag = "v47.0.0"  }
+libdd-crashtracker = { git = "https://github.com/DataDog/libdatadog.git", rev = "b44dcd6bc7b30b6865a6c234bb4df7ec88b35634" }
 napi = { version = "3.15.0", features = ["serde-json"] }
 napi-derive = { version = "3", default-features = false }
 rustls = { version = "*", default-features = false, features = ["aws-lc-rs"] }
 serde_json = "1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
