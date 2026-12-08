@@ -32,9 +32,10 @@ for (let i = 0; i < 3; i++) {
 
 // The real crash is the only one reported; the tag tells it apart from a Wasm fault report.
 crashtracker.beginProfilerSerializing()
-if (process.argv[2] === 'kill') {
-  // SIGSEGV sent by a process (si_code SI_USER): reported without calling V8.
-  process.kill(process.pid, 'SIGSEGV')
+const killSignal = process.argv[2] // optional: 'SIGSEGV' or 'SIGBUS'
+if (killSignal) {
+  // Signal sent by a process, not a fault: it must be reported.
+  process.kill(process.pid, killSignal)
 } else {
   require('@datadog/segfaultify').segfaultify()
 }

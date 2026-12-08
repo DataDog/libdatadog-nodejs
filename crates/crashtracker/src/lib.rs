@@ -28,6 +28,11 @@ mod wasm_trap_filter {
     /// Same test as V8's `IsKernelGeneratedSignal`: `si_code > 0`, and not one of the codes of
     /// signals sent by a process (SI_USER, SI_QUEUE, SI_TIMER, SI_ASYNCIO, SI_MESGQ). These codes
     /// are <= 0 on Linux, and 0x10001 to 0x10005 on macOS (`<sys/signal.h>`, not in `libc`).
+    ///
+    /// Best-effort on macOS: XNU's `sendsig` fills the siginfo of every SIGBUS the same way
+    /// (`si_code` BUS_ADRALN on arm64, BUS_ADRERR on x64, `si_addr` of the thread's last fault,
+    /// no `si_pid`), so a SIGBUS sent by `kill` passes this test. Node's own handler, which
+    /// crashtracker chains to, calls V8 for every SIGBUS on macOS anyway.
     fn is_kernel_generated(sig_info: *const libc::siginfo_t) -> bool {
         if sig_info.is_null() {
             return false;

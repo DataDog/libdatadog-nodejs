@@ -95,6 +95,7 @@ server.listen(async () => {
   await testSegfault()
   await testWasmOobThenSegfault()
   await testWasmOobThenKilledSegfault()
+  await testWasmOobThenKilledSigbus()
   await testWasmOobAppNeedsTrapHandler()
   await testUnhandledError('uncaught-exception', 'app-uncaught-exception', {
     expectedType: 'TypeError',
@@ -228,7 +229,7 @@ async function testWasmOobThenKilledSegfault () {
     return
   }
 
-  const { reports } = await runAppCollectingReports('--allow-natives-syntax app-wasm-oob-then-seg-fault kill')
+  const { reports } = await runAppCollectingReports('--allow-natives-syntax app-wasm-oob-then-seg-fault SIGSEGV')
 
   assert.strictEqual(reports.length, 1, `[wasm-oob-kill] Expected 1 crash report, got ${reports.length}.`)
   assert(reports[0].tags.includes('profiler_serializing:1'), '[wasm-oob-kill] Expected the report of the real crash.')
@@ -237,6 +238,24 @@ async function testWasmOobThenKilledSegfault () {
   if (process.platform === 'linux') {
     assert(reports[0].tags.includes('si_code_human_readable:SI_USER'), '[wasm-oob-kill] Expected a SIGSEGV sent by kill.')
   }
+}
+
+// macOS: SIGBUS is V8's trap signal, and a SIGBUS sent by kill looks kernel-generated (XNU fills its
+// siginfo like a fault's), so it reaches V8, which returns false outside Wasm code: still reported.
+// Linux: SIGBUS is not V8's trap signal, so the filter reports it without calling V8.
+// This checks the report only; the V8 state issue of passing it such a signal has no simple test.
+async function testWasmOobThenKilledSigbus () {
+  console.log('Running test: testWasmOobThenKilledSigbus')
+  if (!wasmTrapHandlerSupported) {
+    console.log('[wasm-oob-sigbus] Skipped: no Wasm trap handler in this Node on linux-arm64.')
+    return
+  }
+
+  const { reports } = await runAppCollectingReports('--allow-natives-syntax app-wasm-oob-then-seg-fault SIGBUS')
+
+  assert.strictEqual(reports.length, 1, `[wasm-oob-sigbus] Expected 1 crash report, got ${reports.length}.`)
+  assert(reports[0].tags.includes('profiler_serializing:1'), '[wasm-oob-sigbus] Expected the report of the real crash.')
+  assert(reports[0].tags.includes('si_signo_human_readable:SIGBUS'), '[wasm-oob-sigbus] Expected a SIGBUS report.')
 }
 
 // Control: the app refuses to run without the trap handler, so the Wasm tests above cannot pass
