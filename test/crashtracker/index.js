@@ -30,7 +30,7 @@ const timeout = setTimeout(() => {
   }
 
   throw new Error('No crash report received before timing out.')
-}, 20_000)
+}, 60_000)
 
 const server = http.createServer((req, res) => {
   if (req.method !== 'POST' || req.url !== '/telemetry/proxy/api/v2/apmtelemetry') {
@@ -94,6 +94,8 @@ server.listen(async () => {
   await testReceiverValidation()
   await testSegfault()
   await testWasmOobThenSegfault()
+  await testWasmOobThenKilledSegfault()
+  await testWasmOobAppNeedsTrapHandler()
   await testUnhandledError('uncaught-exception', 'app-uncaught-exception', {
     expectedType: 'TypeError',
     expectedMessage: 'something went wrong',
@@ -204,10 +206,33 @@ async function testSegfault () {
 async function testWasmOobThenSegfault () {
   console.log('Running test: testWasmOobThenSegfault')
 
-  const reports = await runAppCollectingReports('app-wasm-oob-then-seg-fault')
+  const { reports } = await runAppCollectingReports('--allow-natives-syntax app-wasm-oob-then-seg-fault')
 
   assert.strictEqual(reports.length, 1, `[wasm-oob] Expected 1 crash report, got ${reports.length}.`)
   assert(reports[0].tags.includes('profiler_serializing:1'), '[wasm-oob] Expected the report of the real crash.')
+}
+
+async function testWasmOobThenKilledSegfault () {
+  console.log('Running test: testWasmOobThenKilledSegfault')
+
+  const { reports } = await runAppCollectingReports('--allow-natives-syntax app-wasm-oob-then-seg-fault kill')
+
+  assert.strictEqual(reports.length, 1, `[wasm-oob-kill] Expected 1 crash report, got ${reports.length}.`)
+  assert(reports[0].tags.includes('profiler_serializing:1'), '[wasm-oob-kill] Expected the report of the real crash.')
+  assert(reports[0].tags.includes('si_code_human_readable:SI_USER'), '[wasm-oob-kill] Expected a SIGSEGV sent by kill.')
+}
+
+// Control: the app refuses to run without the trap handler, so the Wasm tests above cannot pass
+// without taking the signal path.
+async function testWasmOobAppNeedsTrapHandler () {
+  console.log('Running test: testWasmOobAppNeedsTrapHandler')
+
+  const { reports, code } = await runAppCollectingReports(
+    '--allow-natives-syntax --disable-wasm-trap-handler app-wasm-oob-then-seg-fault',
+  )
+
+  assert.strictEqual(code, 1, `[wasm-oob-control] Expected exit code 1, got ${code}.`)
+  assert.strictEqual(reports.length, 0, `[wasm-oob-control] Expected no crash report, got ${reports.length}.`)
 }
 
 async function testUnhandledError (label, script, { expectedType, expectedMessage, expectedFrame }) {
@@ -273,29 +298,29 @@ function runApp (script) {
 }
 
 /**
- * Runs the app to its end and returns every crash report it sent.
- * @param {string} script
- * @returns {Promise<{ logPayload: object, tags: string[] }[]>}
+ * Runs the app to its end and returns every crash report it sent, and its exit code.
+ * @param {string} command node options, script and arguments
+ * @returns {Promise<{ reports: { logPayload: object, tags: string[] }[], code: number | null }>}
  */
-function runAppCollectingReports (script) {
+function runAppCollectingReports (command) {
   return new Promise((resolve, reject) => {
     const reports = []
     currentTest = (logPayload, tags) => reports.push({ logPayload, tags })
 
-    const child = exec(`node ${script}`, getExecOptions({
+    const child = exec(`node ${command}`, getExecOptions({
       env: { ...process.env, PORT },
     }))
 
     child.on('error', (err) => {
       currentTest = undefined
-      reject(new Error(`Child process for "${script}" failed to start`, { cause: err }))
+      reject(new Error(`Child process for "${command}" failed to start`, { cause: err }))
     })
 
-    child.on('close', () => {
+    child.on('close', (code) => {
       // Grace period for a crash report sent just before the process died.
       setTimeout(() => {
         currentTest = undefined
-        resolve(reports)
+        resolve({ reports, code })
       }, 2000)
     })
   })

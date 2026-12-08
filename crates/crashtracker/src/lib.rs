@@ -18,6 +18,26 @@ mod wasm_trap_filter {
     #[cfg(target_os = "macos")]
     const SYMBOL: &[u8] = b"_ZN2v829TryHandleWebAssemblyTrapPosixEiP9__siginfoPv\0";
 
+    /// The only signal V8's trap handler recovers (`kOobSignal` in V8's
+    /// `src/trap-handler/handler-inside-posix.h`, same on x64 and arm64).
+    #[cfg(target_os = "linux")]
+    const OOB_SIGNAL: c_int = libc::SIGSEGV;
+    #[cfg(target_os = "macos")]
+    const OOB_SIGNAL: c_int = libc::SIGBUS;
+
+    /// Same test as V8's `IsKernelGeneratedSignal`: `si_code > 0`, and not one of the codes of
+    /// signals sent by a process (SI_USER, SI_QUEUE, SI_TIMER, SI_ASYNCIO, SI_MESGQ). These codes
+    /// are <= 0 on Linux, and 0x10001 to 0x10005 on macOS (`<sys/signal.h>`, not in `libc`).
+    fn is_kernel_generated(sig_info: *const libc::siginfo_t) -> bool {
+        if sig_info.is_null() {
+            return false;
+        }
+        // SAFETY: non-null `siginfo_t` given by the kernel to the signal handler.
+        let code = unsafe { (*sig_info).si_code };
+        let sent_by_process = cfg!(target_os = "macos") && (0x10001..=0x10005).contains(&code);
+        code > 0 && !sent_by_process
+    }
+
     static TRY_HANDLE_WASM_TRAP: OnceLock<Option<TryHandleWasmTrapFn>> = OnceLock::new();
 
     fn resolve() -> Option<TryHandleWasmTrapFn> {
@@ -37,6 +57,11 @@ mod wasm_trap_filter {
         sig_info: *mut libc::siginfo_t,
         ucontext: *mut c_void,
     ) -> SignalFilterAction {
+        // V8 clears its "thread in Wasm" flag before checking the signal: only call it for a
+        // signal it can recover, or a later Wasm trap on this thread would become fatal.
+        if signum != OOB_SIGNAL || !is_kernel_generated(sig_info) {
+            return SignalFilterAction::ReportCrash;
+        }
         // `register` resolves the symbol before the handler is installed, so `get` only reads.
         if let Some(Some(f)) = TRY_HANDLE_WASM_TRAP.get() {
             if f(signum, sig_info, ucontext) {

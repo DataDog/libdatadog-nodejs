@@ -19,6 +19,10 @@ const wasm = new Uint8Array([
 ])
 const { load } = new WebAssembly.Instance(new WebAssembly.Module(wasm)).exports
 
+// Without V8's trap handler, out-of-bounds loads are checked inline and never raise a signal, so
+// this test would pass without the filter. Needs `--allow-natives-syntax` (V8 test function).
+assert.ok(new Function('return %IsWasmTrapHandlerEnabled()')(), 'Wasm trap handler is disabled')
+
 initTestCrashtracker()
 
 // V8 turns these out-of-bounds faults into catchable errors: crashtracker must not report them.
@@ -28,4 +32,9 @@ for (let i = 0; i < 3; i++) {
 
 // The real crash is the only one reported; the tag tells it apart from a Wasm fault report.
 crashtracker.beginProfilerSerializing()
-require('@datadog/segfaultify').segfaultify()
+if (process.argv[2] === 'kill') {
+  // SIGSEGV sent by a process (si_code SI_USER): reported without calling V8.
+  process.kill(process.pid, 'SIGSEGV')
+} else {
+  require('@datadog/segfaultify').segfaultify()
+}
