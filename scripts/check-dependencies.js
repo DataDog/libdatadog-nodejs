@@ -2,6 +2,7 @@
 
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
+const { readFileSync } = require('node:fs')
 
 const repositoryRoot = path.join(__dirname, '..')
 const trees = [
@@ -18,8 +19,7 @@ const remoteConfigDuplicatePackages = new Map([
   ['thiserror-impl', new Set(['1.0.69', '2.0.20'])],
   ['untrusted', new Set(['0.7.1', '0.9.0'])],
 ])
-// async-trait pulled in via libdd-shared-runtime now depends on syn 3, while
-// pin-project (via libdd-common) still depends on syn 2. Both majors coexist.
+// async-trait uses syn 3, while prost-derive still uses syn 2.
 const libdatadogWasmDuplicatePackages = new Map([
   ['syn', new Set(['2.0.119', '3.0.4'])],
 ])
@@ -119,6 +119,19 @@ function findForbiddenDependencies (dependencies, tree = {}) {
 }
 
 function checkTrees () {
+  const lockfile = readFileSync(path.join(repositoryRoot, 'Cargo.lock'), 'utf8')
+  const libdatadogSources = new Set()
+  const sourcePattern = /^source = "git\+https:\/\/github\.com\/DataDog\/libdatadog\.git([?#][^"]+)"$/gm
+  for (const [, source] of lockfile.matchAll(sourcePattern)) {
+    libdatadogSources.add(source)
+  }
+
+  if (libdatadogSources.size > 1) {
+    console.error(`Multiple libdatadog Git sources in Cargo.lock: ${[...libdatadogSources].join(', ')}`)
+    process.exitCode = 1
+    return
+  }
+
   const duplicateFailures = []
   const forbiddenFailures = []
 

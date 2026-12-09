@@ -182,7 +182,7 @@ impl RemoteConfigFetcher {
     pub fn new(options: JsValue) -> Result<RemoteConfigFetcher, JsValue> {
         let options: FetcherOptions = serde_wasm_bindgen::from_value(options).map_err(to_js_err)?;
 
-        let url = libdd_common::parse_uri(&options.url).map_err(to_js_err)?;
+        let url = libdd_types::parse_uri(&options.url).map_err(to_js_err)?;
 
         // Validate, otherwise libdatadog will panic here
         if url.scheme().is_none() || url.authority().is_none() {
@@ -192,18 +192,16 @@ impl RemoteConfigFetcher {
             )));
         }
 
-        let endpoint = libdd_common::Endpoint {
-            url,
-            timeout_ms: options.timeout_ms,
-            api_key: options.api_key.map(Into::into),
-            ..Default::default()
-        };
-
-        let agentless = match endpoint.api_key {
-            Some(_) => Some(
-                AgentlessConfig::new(options.hostname.unwrap_or_default(), &endpoint)
-                    .map_err(to_js_err)?,
-            ),
+        let mut endpoint = libdd_types::Endpoint::from_url(url);
+        endpoint.set_timeout_ms(options.timeout_ms);
+        let agentless = match options.api_key {
+            Some(api_key) => {
+                endpoint = endpoint.with_api_key(api_key);
+                Some(
+                    AgentlessConfig::new(options.hostname.unwrap_or_default(), &endpoint)
+                        .map_err(to_js_err)?,
+                )
+            }
             None => None,
         };
 
