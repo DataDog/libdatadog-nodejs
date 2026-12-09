@@ -30,7 +30,7 @@ const timeout = setTimeout(() => {
   }
 
   throw new Error('No crash report received before timing out.')
-}, 20_000)
+}, 60_000)
 
 const server = http.createServer((req, res) => {
   if (req.method !== 'POST' || req.url !== '/telemetry/proxy/api/v2/apmtelemetry') {
@@ -93,6 +93,10 @@ server.listen(async () => {
 
   await testReceiverValidation()
   await testSegfault()
+  await testWasmOobThenSegfault()
+  await testWasmOobThenKilledSegfault()
+  await testWasmOobThenKilledSigbus()
+  await testWasmOobAppNeedsTrapHandler()
   await testUnhandledError('uncaught-exception', 'app-uncaught-exception', {
     expectedType: 'TypeError',
     expectedMessage: 'something went wrong',
@@ -200,6 +204,78 @@ async function testSegfault () {
   assert(tags.includes('profiler_serializing:1'), '[segfault] Expected profiler_serializing:1 tag not found.')
 }
 
+// V8 supports its Wasm trap handler on Linux arm64 only from Node 22 (`src/trap-handler/trap-handler.h`).
+// Before, out-of-bounds loads are checked inline and raise no signal: there is nothing to filter.
+const wasmTrapHandlerSupported = !(process.platform === 'linux' && process.arch === 'arm64'
+  && Number(process.versions.node.split('.', 1)[0]) < 22)
+
+async function testWasmOobThenSegfault () {
+  console.log('Running test: testWasmOobThenSegfault')
+  if (!wasmTrapHandlerSupported) {
+    console.log('[wasm-oob] Skipped: no Wasm trap handler in this Node on linux-arm64.')
+    return
+  }
+
+  const { reports } = await runAppCollectingReports('--allow-natives-syntax app-wasm-oob-then-seg-fault')
+
+  assert.strictEqual(reports.length, 1, `[wasm-oob] Expected 1 crash report, got ${reports.length}.`)
+  assert(reports[0].tags.includes('profiler_serializing:1'), '[wasm-oob] Expected the report of the real crash.')
+}
+
+async function testWasmOobThenKilledSegfault () {
+  console.log('Running test: testWasmOobThenKilledSegfault')
+  if (!wasmTrapHandlerSupported) {
+    console.log('[wasm-oob-kill] Skipped: no Wasm trap handler in this Node on linux-arm64.')
+    return
+  }
+
+  const { reports } = await runAppCollectingReports('--allow-natives-syntax app-wasm-oob-then-seg-fault SIGSEGV')
+
+  assert.strictEqual(reports.length, 1, `[wasm-oob-kill] Expected 1 crash report, got ${reports.length}.`)
+  assert(reports[0].tags.includes('profiler_serializing:1'), '[wasm-oob-kill] Expected the report of the real crash.')
+  assert(reports[0].tags.includes('si_signo_human_readable:SIGSEGV'), '[wasm-oob-kill] Expected a SIGSEGV report.')
+  // On macOS, a signal sent by kill carries the si_code of the thread's last real fault, not SI_USER.
+  if (process.platform === 'linux') {
+    assert(reports[0].tags.includes('si_code_human_readable:SI_USER'), '[wasm-oob-kill] Expected a SIGSEGV sent by kill.')
+  }
+}
+
+// macOS: SIGBUS is V8's trap signal, and a SIGBUS sent by kill looks kernel-generated (XNU fills its
+// siginfo like a fault's), so it reaches V8, which returns false outside Wasm code: still reported.
+// Linux: SIGBUS is not V8's trap signal, so the filter reports it without calling V8.
+// This checks the report only; the V8 state issue of passing it such a signal has no simple test.
+async function testWasmOobThenKilledSigbus () {
+  console.log('Running test: testWasmOobThenKilledSigbus')
+  if (!wasmTrapHandlerSupported) {
+    console.log('[wasm-oob-sigbus] Skipped: no Wasm trap handler in this Node on linux-arm64.')
+    return
+  }
+
+  const { reports } = await runAppCollectingReports('--allow-natives-syntax app-wasm-oob-then-seg-fault SIGBUS')
+
+  assert.strictEqual(reports.length, 1, `[wasm-oob-sigbus] Expected 1 crash report, got ${reports.length}.`)
+  assert(reports[0].tags.includes('profiler_serializing:1'), '[wasm-oob-sigbus] Expected the report of the real crash.')
+  assert(reports[0].tags.includes('si_signo_human_readable:SIGBUS'), '[wasm-oob-sigbus] Expected a SIGBUS report.')
+}
+
+// Control: the app refuses to run without the trap handler, so the Wasm tests above cannot pass
+// without taking the signal path.
+async function testWasmOobAppNeedsTrapHandler () {
+  console.log('Running test: testWasmOobAppNeedsTrapHandler')
+  // Node added this flag in v20.15 and v22.2; V8 has no flag to turn the trap handler off.
+  if (!process.allowedNodeEnvironmentFlags.has('--disable-wasm-trap-handler')) {
+    console.log('[wasm-oob-control] Skipped: this Node has no --disable-wasm-trap-handler.')
+    return
+  }
+
+  const { reports, code } = await runAppCollectingReports(
+    '--allow-natives-syntax --disable-wasm-trap-handler app-wasm-oob-then-seg-fault',
+  )
+
+  assert.strictEqual(code, 1, `[wasm-oob-control] Expected exit code 1, got ${code}.`)
+  assert.strictEqual(reports.length, 0, `[wasm-oob-control] Expected no crash report, got ${reports.length}.`)
+}
+
 async function testUnhandledError (label, script, { expectedType, expectedMessage, expectedFrame }) {
   console.log('Running test: testUnhandledError', label)
 
@@ -259,6 +335,35 @@ function runApp (script) {
       clearTimeout(closeTimer)
       done = true
     }
+  })
+}
+
+/**
+ * Runs the app to its end and returns every crash report it sent, and its exit code.
+ * @param {string} command node options, script and arguments
+ * @returns {Promise<{ reports: { logPayload: object, tags: string[] }[], code: number | null }>}
+ */
+function runAppCollectingReports (command) {
+  return new Promise((resolve, reject) => {
+    const reports = []
+    currentTest = (logPayload, tags) => reports.push({ logPayload, tags })
+
+    const child = exec(`node ${command}`, getExecOptions({
+      env: { ...process.env, PORT },
+    }))
+
+    child.on('error', (err) => {
+      currentTest = undefined
+      reject(new Error(`Child process for "${command}" failed to start`, { cause: err }))
+    })
+
+    child.on('close', (code) => {
+      // Grace period for a crash report sent just before the process died.
+      setTimeout(() => {
+        currentTest = undefined
+        resolve({ reports, code })
+      }, 2000)
+    })
   })
 }
 
