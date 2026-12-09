@@ -62,7 +62,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "benchmark:agentless": "npm run build:wasm:binary && npm run inline:wasm && node benchmark/agentless-pipeline.js",
+    "benchmark:agentless": "npm run build:wasm && node benchmark/agentless-pipeline.js",
     "build:wasm": "node scripts/build-wasm.js",
     "build:wasm:binary": "node ../../scripts/build-wasm.js ../../crates/libdatadog-wasm wasm/dist",
     "build:zstd:binary": "node ../../scripts/build-wasm.js ../../crates/libdatadog-wasm-zstd wasm/dist/zstd",

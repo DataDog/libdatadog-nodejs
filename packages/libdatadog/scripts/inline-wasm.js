@@ -31,13 +31,14 @@ function inlineWasm (moduleName, relativeOutputDirectory) {
     throw new Error('wasm-bindgen loader changed; refusing to publish an external WASM asset')
   }
 
-  fs.writeFileSync(
-    gluePath,
-    glue.replace(
+  // Bundlers need literal require paths to include wasm-bindgen's JavaScript snippets.
+  const inlined = glue
+    .replaceAll(/require\(String\.raw`(\.\/snippets\/[\w./-]+)`\)/g, 'require("$1")')
+    .replace(
       loader,
       () => `const wasmBytes = require('node:zlib').brotliDecompressSync(Buffer.from('${encodedWasm}', 'base64'));`,
-    ),
-  )
+    )
+  fs.writeFileSync(gluePath, inlined)
   fs.rmSync(wasmPath)
   fs.rmSync(path.join(outputDirectory, '.gitignore'), { force: true })
   fs.rmSync(path.join(outputDirectory, 'package.json'), { force: true })

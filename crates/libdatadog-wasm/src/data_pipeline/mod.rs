@@ -23,6 +23,12 @@ use libdd_trace_obfuscation::replacer::ReplaceRule;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 
+#[wasm_bindgen(module = "/src/agentless-compression.js")]
+extern "C" {
+    #[wasm_bindgen(catch, js_name = compressZstd)]
+    fn compress_zstd(body: &[u8], level: i32) -> Result<Vec<u8>, JsValue>;
+}
+
 struct AgentlessExporterOptions {
     endpoint: String,
     api_key: String,
@@ -70,6 +76,10 @@ impl HttpClientCapability for HostCapabilities {
 
     fn new_periodic() -> Self {
         Self::new_client()
+    }
+
+    fn compress_zstd(&self, body: &[u8], level: i32) -> Option<Vec<u8>> {
+        compress_zstd(body, level).ok()
     }
 
     async fn request(

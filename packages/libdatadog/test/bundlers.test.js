@@ -1,6 +1,7 @@
 'use strict'
 
 const assert = require('node:assert/strict')
+const { execFileSync } = require('node:child_process')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
@@ -44,6 +45,7 @@ async function assertBundle (entry, bundle) {
 
     assert.deepStrictEqual(files, ['bundle.cjs'])
     assert.doesNotMatch(contents, /\.wasm(?:['"`)]|$)/m)
+    execFileSync(process.execPath, [output])
   } finally {
     fs.rmSync(directory, { force: true, recursive: true })
   }

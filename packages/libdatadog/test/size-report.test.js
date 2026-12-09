@@ -88,7 +88,7 @@ test('enforces each inline artifact size budget through the CLI', (t) => {
   fs.mkdirSync(path.dirname(mainGlue), { recursive: true })
   fs.mkdirSync(path.dirname(remoteGlue), { recursive: true })
   fs.copyFileSync(reportScript, fixtureScript)
-  writeInlineWasm(mainGlue, 288 * 1024)
+  writeInlineWasm(mainGlue, 256 * 1024)
   writeInlineWasm(remoteGlue, 332 * 1024)
 
   const accepted = spawnSync(process.execPath, [fixtureScript], {
@@ -100,12 +100,12 @@ test('enforces each inline artifact size budget through the CLI', (t) => {
   assert.match(report, /## libdatadog WASM size/)
   assert.match(report, /## remote config WASM size/)
 
-  writeInlineWasm(mainGlue, 288 * 1024 + 1)
+  writeInlineWasm(mainGlue, 256 * 1024 + 1)
   const mainRejected = spawnSync(process.execPath, [fixtureScript], { encoding: 'utf8' })
   assert.equal(mainRejected.status, 1)
-  assert.match(mainRejected.stderr, /libdatadog: 294,913 bytes exceeds 294,912 bytes/)
+  assert.match(mainRejected.stderr, /libdatadog: 262,145 bytes exceeds 262,144 bytes/)
 
-  writeInlineWasm(mainGlue, 288 * 1024)
+  writeInlineWasm(mainGlue, 256 * 1024)
   writeInlineWasm(remoteGlue, 332 * 1024 + 1)
   const remoteRejected = spawnSync(process.execPath, [fixtureScript], { encoding: 'utf8' })
   assert.equal(remoteRejected.status, 1)
