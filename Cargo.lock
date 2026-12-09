@@ -1080,6 +1080,14 @@ dependencies = [
  "libdd-trace-obfuscation 8.0.0",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+]
+
+[[package]]
+name = "libdatadog-wasm-zstd"
+version = "0.1.0"
+dependencies = [
+ "js-sys",
+ "wasm-bindgen",
  "zrip",
 ]
 
