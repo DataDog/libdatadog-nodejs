@@ -1412,11 +1412,11 @@ dependencies = [
 [[package]]
 name = "libdd-library-config"
 version = "5.0.0"
-source = "git+https://github.com/DataDog/libdatadog.git?tag=v47.0.0#ef6371243c020319e74e8531035f0a5a2fcb8858"
+source = "git+https://github.com/DataDog/libdatadog.git?tag=v51.0.1#9fc5398f1b25810e114fb9ab97d80d31183ef9f0"
 dependencies = [
  "anyhow",
  "libc",
- "libdd-trace-protobuf 5.1.1 (git+https://github.com/DataDog/libdatadog.git?tag=v47.0.0)",
+ "libdd-trace-protobuf 5.1.1 (git+https://github.com/DataDog/libdatadog.git?tag=v51.0.1)",
  "memfd",
  "prost",
  "rand",
@@ -1751,6 +1751,16 @@ dependencies = [
 name = "libdd-trace-protobuf"
 version = "5.1.1"
 source = "git+https://github.com/DataDog/libdatadog.git?tag=v47.0.0#ef6371243c020319e74e8531035f0a5a2fcb8858"
+dependencies = [
+ "prost",
+ "serde",
+ "serde_bytes",
+]
+
+[[package]]
+name = "libdd-trace-protobuf"
+version = "5.1.1"
+source = "git+https://github.com/DataDog/libdatadog.git?tag=v51.0.1#9fc5398f1b25810e114fb9ab97d80d31183ef9f0"
 dependencies = [
  "prost",
  "serde",
