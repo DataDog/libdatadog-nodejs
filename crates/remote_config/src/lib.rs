@@ -7,7 +7,8 @@ use std::sync::Arc;
 
 use libdatadog_nodejs_capabilities::{HttpClientCapability, WasmCapabilities};
 use libdd_remote_config::fetch::{
-    AgentlessConfig, ConfigApplyState, ConfigInvariants, ConfigOptions, SingleChangesFetcher,
+    AgentlessConfig, ConfigApplyState, ConfigInvariants, ConfigOptions, FileHashAlgorithm,
+    SingleChangesFetcher,
 };
 use libdd_remote_config::file_change_tracker::{Change, FilePath};
 use libdd_remote_config::file_storage::{RawFile, SimpleFileStorage};
@@ -27,6 +28,22 @@ const APPLY_STATE_ACKNOWLEDGED: u32 = 2;
 const APPLY_STATE_ERROR: u32 = 3;
 
 type Fetcher = SingleChangesFetcher<SimpleFileStorage, WasmCapabilities>;
+
+#[wasm_bindgen(module = "/src/file-hash.js")]
+extern "C" {
+    #[wasm_bindgen(catch, js_name = hashFile)]
+    fn hash_file(algorithm: &str, contents: &[u8]) -> Result<String, JsValue>;
+}
+
+fn hash_file_with_node(algorithm: FileHashAlgorithm, contents: &[u8]) -> Result<String, String> {
+    hash_file(algorithm.as_str(), contents).map_err(|error| {
+        error
+            .dyn_ref::<js_sys::Error>()
+            .and_then(|error| error.message().as_string())
+            .or_else(|| error.as_string())
+            .unwrap_or_else(|| "Node.js could not hash the file".to_owned())
+    })
+}
 
 /// A real `Error`, not a bare string: the JS side logs rejections with a logger that identifies a
 /// cause by its `stack`, and the pure-JS fallback client rejects with `Error`s too.
@@ -145,7 +162,7 @@ struct FetcherConfig {
 
 impl FetcherConfig {
     async fn build(&self) -> Result<Fetcher, JsValue> {
-        Ok(SingleChangesFetcher::new(
+        Ok(SingleChangesFetcher::new_with_file_hasher(
             SimpleFileStorage::default(),
             self.target.clone(),
             self.runtime_id.clone(),
@@ -157,6 +174,7 @@ impl FetcherConfig {
                 capabilities: vec![],
             },
             WasmCapabilities::new_periodic(),
+            hash_file_with_node,
         )
         .await
         .map_err(to_js_err)?

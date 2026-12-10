@@ -44,8 +44,8 @@ module.exports = [
       'unicorn/consistent-boolean-name': 'off', // Would rename public API and config booleans
       'unicorn/filename-case': ['error', {
         case: 'kebabCase',
-        // The WASM package name must match the Rust crate name.
-        ignore: ['^library_config$'],
+        // These directories retain their Rust crate paths.
+        ignore: ['^library_config$', '^remote_config$'],
       }],
       'unicorn/name-replacements': 'off', // Naming churn
       'unicorn/no-asterisk-prefix-in-documentation-comments': 'off', // Preserve standard JSDoc formatting
