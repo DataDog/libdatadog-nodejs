@@ -7,7 +7,7 @@ edition = "2018"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-libdd-library-config = { git = "https://github.com/DataDog/libdatadog.git", rev = "33c333ecf3d5bf5118618010c2196ea40b4087ab" }
+libdd-library-config = { git = "https://github.com/DataDog/libdatadog.git", tag = "v52.0.0" }
 
 wasm-bindgen = "0.2.100"
 

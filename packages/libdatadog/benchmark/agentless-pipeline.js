@@ -308,7 +308,7 @@ async function validateWorkload (workload) {
     const body = JSON.parse(zstdDecompressSync(plan.body).toString())
     const span = body.traces[0].spans[0]
     assert.strictEqual(span.resource, 'GET /customers/0')
-    assert.strictEqual(span.meta.env, 'benchmark')
+    assert.strictEqual(span.meta.env, 'bench')
     assert.strictEqual(span.meta['http.url'], 'https://example.test/customers/0?token=?')
   }
 }

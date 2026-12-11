@@ -6,16 +6,16 @@ publish = false
 
 [dependencies.libdd-data-pipeline-core]
 git = "https://github.com/DataDog/libdatadog.git"
-rev = "33c333ecf3d5bf5118618010c2196ea40b4087ab"
+tag = "v52.0.0"
 default-features = false
 
 [dependencies.libdd-trace-obfuscation]
 git = "https://github.com/DataDog/libdatadog.git"
-rev = "33c333ecf3d5bf5118618010c2196ea40b4087ab"
+tag = "v52.0.0"
 default-features = false
 
 [features]
 default = []
-host-compression = ["libdd-data-pipeline-core/host-compression"]
+compression = ["libdd-data-pipeline-core/compression"]
 regex-lite = ["libdd-data-pipeline-core/regex-lite", "libdd-trace-obfuscation/regex-lite"]
 stats = ["libdd-data-pipeline-core/stats-obfuscation"]
