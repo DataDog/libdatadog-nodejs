@@ -21,21 +21,21 @@ http = "1"
 
 [dependencies.libdd-ddsketch]
 git = "https://github.com/DataDog/libdatadog.git"
-rev = "7d014fe1695bc122925d6403e758c558059bb8c7"
+tag = "v52.0.0"
 
 [dependencies.libdd-capabilities]
 git = "https://github.com/DataDog/libdatadog.git"
-rev = "7d014fe1695bc122925d6403e758c558059bb8c7"
+tag = "v52.0.0"
 default-features = false
 
 [dependencies.libdd-trace-obfuscation]
 git = "https://github.com/DataDog/libdatadog.git"
-rev = "7d014fe1695bc122925d6403e758c558059bb8c7"
+tag = "v52.0.0"
 default-features = false
 
-[dependencies.libdd-common]
+[dependencies.libdd-regex]
 git = "https://github.com/DataDog/libdatadog.git"
-rev = "7d014fe1695bc122925d6403e758c558059bb8c7"
+tag = "v52.0.0"
 default-features = false
 features = ["regex-lite"]
 

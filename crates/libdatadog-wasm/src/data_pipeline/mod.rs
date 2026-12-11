@@ -13,13 +13,13 @@ use libdatadog_data_pipeline::{
     TracerMetadata, DEFAULT_AGENTLESS_TIMEOUT,
 };
 use libdd_capabilities::{HttpClientCapability, HttpError, SleepCapability};
-use libdd_common::regex_engine::{Regex, Replacer};
+use libdd_regex::{Regex, Replacer};
 use libdd_trace_obfuscation::json::JsonObfuscator;
 use libdd_trace_obfuscation::obfuscation_config::{
-    CreditCardConfig, HttpConfig, JsonObfuscatorConfig, MemcachedConfig, RedisConfig,
+    CreditCardConfig, HttpConfig, JsonObfuscatorConfig, MemcachedConfig, RedisConfig, SqlConfig,
+    SqlObfuscationMode,
 };
 use libdd_trace_obfuscation::replacer::ReplaceRule;
-use libdd_trace_obfuscation::sql::{SqlObfuscateConfig, SqlObfuscationMode};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 
@@ -68,7 +68,7 @@ impl HttpClientCapability for HostCapabilities {
         panic!("host capabilities must be constructed with JavaScript functions")
     }
 
-    fn new_without_connection_pooling() -> Self {
+    fn new_periodic() -> Self {
         Self::new_client()
     }
 
@@ -204,7 +204,6 @@ impl AgentlessExporter {
             hostname: options.hostname.unwrap_or_default(),
             env: options.env.unwrap_or_default(),
             app_version: options.version.unwrap_or_default(),
-            runtime_id: options.runtime_id.unwrap_or_default(),
             service: options.service.unwrap_or_default(),
             tracer_version: options.tracer_version,
             language: "nodejs".to_string(),
@@ -213,6 +212,9 @@ impl AgentlessExporter {
             container_id: options.container_id.unwrap_or_default(),
             ..Default::default()
         };
+        if let Some(runtime_id) = options.runtime_id {
+            metadata.mutable_metadata.set_runtime_id(runtime_id);
+        }
         let timeout = options
             .timeout_ms
             .map(|timeout_ms| Duration::from_millis(u64::from(timeout_ms)))
@@ -434,7 +436,7 @@ fn optional_obfuscation_config(value: &JsValue, key: &str) -> Result<Obfuscation
         return Ok(ObfuscationConfig::default());
     }
     Ok(ObfuscationConfig {
-        tag_replace_rules: optional_replace_rules(&value, "tag_replace_rules")?,
+        tag_replace_rules: replace_rules(&value, "tag_replace_rules")?,
         http: optional_http_config(&value, "http")?,
         memcached: optional_memcached_config(&value, "memcached")?,
         redis: optional_redis_config(&value, "redis")?,
@@ -485,7 +487,7 @@ fn optional_http_config(object: &JsValue, key: &str) -> Result<HttpConfig, JsVal
     }
     Ok(HttpConfig {
         remove_query_string: field_bool(&value, "remove_query_string", false)?,
-        remove_paths_with_digits: field_bool(&value, "remove_paths_with_digits", false)?,
+        remove_path_digits: field_bool(&value, "remove_paths_with_digits", false)?,
     })
 }
 
@@ -546,12 +548,12 @@ fn field_sql_obfuscation_mode(object: &JsValue, key: &str) -> Result<SqlObfuscat
     }
 }
 
-fn optional_sql_config(object: &JsValue, key: &str) -> Result<SqlObfuscateConfig, JsValue> {
+fn optional_sql_config(object: &JsValue, key: &str) -> Result<SqlConfig, JsValue> {
     let value = Reflect::get(object, &JsValue::from_str(key))?;
     if value.is_null() || value.is_undefined() {
-        return Ok(SqlObfuscateConfig::default());
+        return Ok(SqlConfig::default());
     }
-    Ok(SqlObfuscateConfig {
+    Ok(SqlConfig {
         replace_digits: field_bool(&value, "replace_digits", false)?,
         keep_sql_alias: field_bool(&value, "keep_sql_alias", false)?,
         dollar_quoted_func: field_bool(&value, "dollar_quoted_func", false)?,
@@ -583,13 +585,10 @@ fn optional_json_obfuscator(object: &JsValue, key: &str) -> Result<JsonObfuscato
     }))
 }
 
-fn optional_replace_rules(
-    object: &JsValue,
-    key: &str,
-) -> Result<Option<Vec<ReplaceRule>>, JsValue> {
+fn replace_rules(object: &JsValue, key: &str) -> Result<Vec<ReplaceRule>, JsValue> {
     let value = Reflect::get(object, &JsValue::from_str(key))?;
     if value.is_null() || value.is_undefined() {
-        return Ok(None);
+        return Ok(Vec::new());
     }
     if !Array::is_array(&value) {
         return Err(JsValue::from_str(&format!("{key} must be an array")));
@@ -599,7 +598,7 @@ fn optional_replace_rules(
     for item in array.iter() {
         rules.push(replace_rule(&item)?);
     }
-    Ok(Some(rules))
+    Ok(rules)
 }
 
 fn replace_rule(value: &JsValue) -> Result<ReplaceRule, JsValue> {

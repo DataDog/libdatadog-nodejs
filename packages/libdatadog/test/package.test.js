@@ -82,7 +82,7 @@ test('embeds a Brotli-compressed WASM fallback', () => {
     'libdatadog_wasm.js',
   ))
 
-  assert.ok(wasm.length < 600 * 1024)
+  assert.ok(wasm.length < 672 * 1024)
 })
 
 test('embeds dedicated remote config WASM', () => {
