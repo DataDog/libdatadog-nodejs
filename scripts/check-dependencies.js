@@ -121,7 +121,7 @@ function findForbiddenDependencies (dependencies, tree = {}) {
 function checkTrees () {
   const lockfile = readFileSync(path.join(repositoryRoot, 'Cargo.lock'), 'utf8')
   const libdatadogSources = new Set()
-  const sourcePattern = /^source = "git\+https:\/\/github\.com\/DataDog\/libdatadog\.git([?#][^"]+)"$/gm
+  const sourcePattern = /^source = "git\+https:\/\/github\.com\/DataDog\/libdatadog(?:\.git)?\/?([?#][^"]+)"$/gim
   for (const [, source] of lockfile.matchAll(sourcePattern)) {
     libdatadogSources.add(source)
   }

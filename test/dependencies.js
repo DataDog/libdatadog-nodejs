@@ -13,7 +13,7 @@ const {
   parseCargoTree,
 } = require('../scripts/check-dependencies')
 
-test('dependency validation rejects mixed libdatadog sources in the workspace lockfile', () => {
+test('dependency validation rejects mixed libdatadog sources in the workspace lockfile', async (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'libdatadog-cargo-lock-'))
   const scripts = path.join(directory, 'scripts')
   const script = path.join(scripts, 'check-dependencies.js')
@@ -21,25 +21,36 @@ test('dependency validation rejects mixed libdatadog sources in the workspace lo
   try {
     fs.mkdirSync(scripts)
     fs.copyFileSync(path.join(__dirname, '..', 'scripts', 'check-dependencies.js'), script)
-    fs.writeFileSync(path.join(directory, 'Cargo.lock'), [
-      'version = 4',
-      '',
-      '[[package]]',
-      'name = "libdd-trace-utils"',
-      'version = "1.0.0"',
-      'source = "git+https://github.com/DataDog/libdatadog.git?tag=v47.0.0#ef6371243c020319e74e8531035f0a5a2fcb8858"',
-      '',
-      '[[package]]',
-      'name = "libdd-data-pipeline"',
-      'version = "1.0.0"',
-      'source = "git+https://github.com/DataDog/libdatadog.git?tag=v52.0.0#1cff75afb82232eb1e7746c3c2531632628ffece"',
-      '',
-    ].join('\n'))
 
-    const result = spawnSync(process.execPath, [script], { encoding: 'utf8' })
+    for (const repository of [
+      'DataDog/libdatadog.git',
+      'datadog/libdatadog.git',
+      'DataDog/libdatadog',
+      'DataDog/libdatadog.git/',
+      'datadog/libdatadog/',
+    ]) {
+      await t.test(repository, () => {
+        fs.writeFileSync(path.join(directory, 'Cargo.lock'), [
+          'version = 4',
+          '',
+          '[[package]]',
+          'name = "libdd-trace-utils"',
+          'version = "1.0.0"',
+          `source = "git+https://github.com/${repository}?tag=v47.0.0#ef6371243c020319e74e8531035f0a5a2fcb8858"`,
+          '',
+          '[[package]]',
+          'name = "libdd-data-pipeline"',
+          'version = "1.0.0"',
+          'source = "git+https://github.com/DataDog/libdatadog.git?tag=v52.0.0#1cff75afb82232eb1e7746c3c2531632628ffece"',
+          '',
+        ].join('\n'))
 
-    assert.strictEqual(result.status, 1)
-    assert.match(result.stderr, /Multiple libdatadog Git sources .*v47\.0\.0.*v52\.0\.0/)
+        const result = spawnSync(process.execPath, [script], { encoding: 'utf8' })
+
+        assert.match(result.stderr, /Multiple libdatadog Git sources .*v47\.0\.0.*v52\.0\.0/)
+        assert.strictEqual(result.status, 1)
+      })
+    }
   } finally {
     fs.rmSync(directory, { force: true, recursive: true })
   }
