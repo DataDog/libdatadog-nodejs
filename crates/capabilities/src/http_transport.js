@@ -189,7 +189,7 @@ module.exports.httpRequest = function (host, port, isHttps, socketPath, connecti
     host = host.slice(1, -1)
   }
   const useSocket = typeof socketPath === 'string' && socketPath.length > 0
-  const transport = useSocket ? http : (isHttps ? https : http)
+  const transport = !useSocket && isHttps ? https : http
 
   function attempt () {
     return new Promise((resolve, reject) => {

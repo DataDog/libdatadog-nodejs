@@ -8,6 +8,7 @@ const { execFileSync } = require('node:child_process')
 const { test } = require('node:test')
 
 const buildScript = path.join(__dirname, '..', 'scripts', 'build-wasm.js')
+const cargoEncodedRustFlagsSeparator = '\x1F'
 
 test('configures WASM builds with scoped compiler flags', () => {
   const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'build-wasm-'))
@@ -104,8 +105,8 @@ test('configures WASM builds with scoped compiler flags', () => {
       assert.strictEqual(rustFlags.target, existingRustFlags)
     }
 
-    const encodedExistingRustFlags = existingRustFlags.replaceAll(' ', '\x1F')
-    const encodedCompressionWasmRustFlags = compressionWasmRustFlags.replaceAll(' ', '\x1F')
+    const encodedExistingRustFlags = existingRustFlags.replaceAll(' ', () => cargoEncodedRustFlagsSeparator)
+    const encodedCompressionWasmRustFlags = compressionWasmRustFlags.replaceAll(' ', () => cargoEncodedRustFlagsSeparator)
     const wasmToolchainRustFlags = '-Zunstable-options -Cpanic=immediate-abort'
     const rustFlagCases = [
       {
@@ -122,7 +123,7 @@ test('configures WASM builds with scoped compiler flags', () => {
       },
       {
         environment: { CARGO_ENCODED_RUSTFLAGS: encodedExistingRustFlags },
-        expected: `${encodedExistingRustFlags}\x1F${encodedCompressionWasmRustFlags}`,
+        expected: `${encodedExistingRustFlags}${cargoEncodedRustFlagsSeparator}${encodedCompressionWasmRustFlags}`,
         name: 'encoded',
         field: 'encoded',
       },
