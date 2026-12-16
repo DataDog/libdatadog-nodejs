@@ -300,6 +300,22 @@ test('rejects a failed poll', async () => {
   await assert.rejects(fetcher.fetchChanges())
 })
 
+test('honors a zero fetch timeout', async (t) => {
+  await withAgent(async ({ server }) => {
+    t.mock.method(globalThis, 'setTimeout', (resolve) => {
+      queueMicrotask(resolve)
+      return {}
+    })
+
+    const fetcher = new RemoteConfigFetcher(fetcherOptions({
+      url: `http://127.0.0.1:${server.address().port}`,
+      timeoutMs: 0,
+    }))
+
+    await assert.rejects(fetcher.fetchChanges(), { message: /timed out after 0ms/ })
+  })
+})
+
 test('polls the backend directly when an api key is set', async () => {
   const fetcher = new RemoteConfigFetcher(fetcherOptions({
     url: 'https://api.example.invalid',
