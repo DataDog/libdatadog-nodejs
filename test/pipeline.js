@@ -413,9 +413,18 @@ describe('pipeline', { skip }, () => {
 
     it('should export all OpCodes', () => {
       const expectedOpCodes = [
-        'Create', 'SetMetaAttr', 'SetMetricAttr', 'SetServiceName',
-        'SetResourceName', 'SetError', 'SetStart', 'SetDuration',
-        'SetType', 'SetName', 'SetTraceMetaAttr', 'SetTraceMetricsAttr',
+        'Create',
+        'SetMetaAttr',
+        'SetMetricAttr',
+        'SetServiceName',
+        'SetResourceName',
+        'SetError',
+        'SetStart',
+        'SetDuration',
+        'SetType',
+        'SetName',
+        'SetTraceMetaAttr',
+        'SetTraceMetricsAttr',
         'SetTraceOrigin',
       ]
       for (const opCode of expectedOpCodes) {
@@ -680,8 +689,13 @@ describe('pipeline', { skip }, () => {
       // getters share the get_span error path, so assert each one throws.
       const bogus = 0xDE_AD_BE_EFn
       for (const getter of [
-        'getName', 'getServiceName', 'getResourceName',
-        'getType', 'getError', 'getStart', 'getDuration',
+        'getName',
+        'getServiceName',
+        'getResourceName',
+        'getType',
+        'getError',
+        'getStart',
+        'getDuration',
       ]) {
         assert.throws(() => nativeSpans.state[getter](bogus), `${getter} should throw`)
       }
@@ -885,7 +899,8 @@ describe('pipeline', { skip }, () => {
         const post = payloads.find(p => p.url.includes('/v0.4/traces'))
         assert.ok(post, 'received a v0.4 POST')
         assert.strictEqual(
-          msgpackOuterArrayLen(post.body), 2,
+          msgpackOuterArrayLen(post.body),
+          2,
           'payload carries two separate trace chunks, not one lumped chunk',
         )
       } finally {
@@ -1178,7 +1193,8 @@ describe('pipeline', { skip }, () => {
           res.writeHead(200, headers)
           res.end(req.url === '/info' ? info : '{}')
         })
-      })
+      },
+    )
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
     return {
       seen,

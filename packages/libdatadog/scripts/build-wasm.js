@@ -46,7 +46,6 @@ async function main () {
 }
 
 // CommonJS does not support top-level await.
-// eslint-disable-next-line unicorn/prefer-top-level-await
 main().catch((error) => {
   console.error(error)
   process.exitCode = 1

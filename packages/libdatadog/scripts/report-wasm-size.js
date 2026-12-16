@@ -72,7 +72,14 @@ function readUnsignedLeb128 (bytes, start) {
 
 function validateWasm (wasm) {
   const expectedHeader = Buffer.from([
-    0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00,
+    0x00,
+    0x61,
+    0x73,
+    0x6D,
+    0x01,
+    0x00,
+    0x00,
+    0x00,
   ])
   if (wasm.length < expectedHeader.length || !wasm.subarray(0, 8).equals(expectedHeader)) {
     throw new Error('inline payload is not a WebAssembly 1 binary')

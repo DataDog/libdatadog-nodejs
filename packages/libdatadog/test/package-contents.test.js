@@ -36,14 +36,10 @@ test('published packages contain only the intended artifacts', () => {
   const standaloneWasm = [...names, ...wasmNames]
     .filter(file => file.endsWith('.wasm'))
 
-  assert.deepStrictEqual(standaloneWasm, [],
-    `packages must not contain standalone WASM files: ${standaloneWasm.join(', ')}`)
-  assert(wasmNames.includes('dist/libdatadog_wasm.js'),
-    'WASM package must contain the inline-WASM JavaScript fallback')
-  assert(wasmNames.includes('dist/remote-config/remote_config.js'),
-    'WASM package must contain the dedicated remote config artifact')
-  assert(wasmNames.includes('dist/zstd/libdatadog_wasm_zstd.js'),
-    'WASM package must contain the dedicated Zstandard artifact')
+  assert.deepStrictEqual(standaloneWasm, [], `packages must not contain standalone WASM files: ${standaloneWasm.join(', ')}`)
+  assert(wasmNames.includes('dist/libdatadog_wasm.js'), 'WASM package must contain the inline-WASM JavaScript fallback')
+  assert(wasmNames.includes('dist/remote-config/remote_config.js'), 'WASM package must contain the dedicated remote config artifact')
+  assert(wasmNames.includes('dist/zstd/libdatadog_wasm_zstd.js'), 'WASM package must contain the dedicated Zstandard artifact')
   assert.strictEqual(wasmNames.includes('remote-config.js'), false)
   assert(wasmNames.includes('remote-config.d.ts'))
   assert(names.includes('remote-config.js'))
@@ -57,10 +53,8 @@ test('published packages contain only the intended artifacts', () => {
     metapackageJson.dependencies['@datadog/libdatadog-wasm'],
     libdatadog.version,
   )
-  assert(!names.some(file => file.includes('.node')),
-    'package must not contain native artifacts')
-  assert(!names.some(file => file.startsWith('dist/')),
-    'package must not contain generated backend artifacts')
+  assert(!names.some(file => file.includes('.node')), 'package must not contain native artifacts')
+  assert(!names.some(file => file.startsWith('dist/')), 'package must not contain generated backend artifacts')
 })
 
 test('installed package uses its WASM dependency', () => {

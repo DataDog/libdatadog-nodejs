@@ -15,6 +15,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const childProcess = require('node:child_process')
 
+const cargoEncodedRustFlagsSeparator = '\x1F'
 const isMacOS = os.platform() === 'darwin'
 const wasmRustToolchain = fs.readFileSync(
   path.join(__dirname, '..', 'wasm-rust-toolchain'),
@@ -101,7 +102,7 @@ async function buildWasm (cratePath, outputDirectory, options = {}) {
       buildEnvironment.CARGO_ENCODED_RUSTFLAGS = [
         buildEnvironment.CARGO_ENCODED_RUSTFLAGS,
         ...compressionWasmRustFlags.split(' '),
-      ].filter(Boolean).join('\x1F')
+      ].filter(Boolean).join(cargoEncodedRustFlagsSeparator)
     }
   }
   fs.rmSync(resolvedOutputDirectory, { force: true, recursive: true })
@@ -163,7 +164,6 @@ module.exports = { buildWasm }
 
 if (require.main === module) {
   // CommonJS does not support top-level await.
-  // eslint-disable-next-line unicorn/prefer-top-level-await
   main().catch((error) => {
     console.error(error)
     process.exitCode = 1

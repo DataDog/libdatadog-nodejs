@@ -102,7 +102,16 @@ describe('http_transport response lifecycle', () => {
         `POST / HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nContent-Length: 0\r\n\r\n`,
       )
       const request = transport.httpRequest(
-        '127.0.0.1', port, false, '', true, 0, head.length, 0, 0, fakeWasmMemory(head),
+        '127.0.0.1',
+        port,
+        false,
+        '',
+        true,
+        0,
+        head.length,
+        0,
+        0,
+        fakeWasmMemory(head),
       )
 
       await Promise.all([responseClosed, assert.rejects(request, /response aborted/)])
@@ -347,7 +356,16 @@ describe('http_transport unix socket', { skip: process.platform === 'win32' }, (
     )
     // host/port empty/0; socketPath drives the connection.
     const [status, , body] = await transport.httpRequest(
-      '', 0, false, socketPath, true, 0, head.length, 0, 0, fakeWasmMemory(head),
+      '',
+      0,
+      false,
+      socketPath,
+      true,
+      0,
+      head.length,
+      0,
+      0,
+      fakeWasmMemory(head),
     )
     assert.strictEqual(status, 200)
     assert.strictEqual(Buffer.from(body).toString('utf8'), RESPONSE_BODY)
@@ -398,7 +416,16 @@ describe('http_transport connection pooling', () => {
     for (let i = 0; i < 3; i++) {
       const head = keepAliveHead()
       const [status] = await transport.httpRequest(
-        '127.0.0.1', port, false, '', connectionPooling, 0, head.length, 0, 0, fakeWasmMemory(head),
+        '127.0.0.1',
+        port,
+        false,
+        '',
+        connectionPooling,
+        0,
+        head.length,
+        0,
+        0,
+        fakeWasmMemory(head),
       )
       assert.strictEqual(status, 200)
     }
@@ -440,7 +467,16 @@ describe('http_transport request body lifetime', () => {
       bytes.set(body, head.length)
 
       const result = transport.httpRequest(
-        '127.0.0.1', port, false, '', true, 0, head.length, head.length, body.length, memory,
+        '127.0.0.1',
+        port,
+        false,
+        '',
+        true,
+        0,
+        head.length,
+        head.length,
+        body.length,
+        memory,
       )
       // Old behavior passed a live wasm-memory view to req.write(). If the memory
       // grew before Node assigned a socket and flushed its queued output, Node
@@ -612,7 +648,16 @@ describe('http_transport entity headers', () => {
       view.set(body, head.length)
 
       const [status] = await transport.httpRequest(
-        '127.0.0.1', port, false, '', true, 0, head.length, head.length, body.length, { buffer: mem },
+        '127.0.0.1',
+        port,
+        false,
+        '',
+        true,
+        0,
+        head.length,
+        head.length,
+        body.length,
+        { buffer: mem },
       )
       assert.strictEqual(status, 200)
       assert.strictEqual(received['datadog-meta-lang'], 'nodejs')

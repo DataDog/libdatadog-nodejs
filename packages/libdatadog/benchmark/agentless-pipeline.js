@@ -384,5 +384,4 @@ async function main () {
 }
 
 // CommonJS does not support top-level await.
-// eslint-disable-next-line unicorn/prefer-top-level-await
 main()
