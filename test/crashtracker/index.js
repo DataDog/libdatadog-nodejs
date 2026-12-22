@@ -9,6 +9,8 @@ const { execSync, exec } = require('node:child_process')
 let currentTest
 let PORT
 const MAX_BODY_SIZE = 10 * 1024 * 1024
+const TELEMETRY = '/telemetry/proxy/api/v2/apmtelemetry'
+const ERRORS_INTAKE = '/evp_proxy/v4/api/v2/errorsintake'
 
 execSync('yarn install', getExecOptions())
 
@@ -33,7 +35,7 @@ const timeout = setTimeout(() => {
 }, 60_000)
 
 const server = http.createServer((req, res) => {
-  if (req.method !== 'POST' || req.url !== '/telemetry/proxy/api/v2/apmtelemetry') {
+  if (req.method !== 'POST' || ![TELEMETRY, ERRORS_INTAKE].includes(req.url)) {
     res.writeHead(404).end()
     return
   }
@@ -56,35 +58,29 @@ const server = http.createServer((req, res) => {
   req.on('end', () => {
     if (bodyTooLarge) return
 
+    const raw = Buffer.concat(chunks, bodySize).toString()
     let body
     try {
-      body = JSON.parse(Buffer.concat(chunks, bodySize).toString())
+      body = JSON.parse(raw)
     } catch {
       res.writeHead(400).end()
       return
     }
 
-    const logPayload = body?.payload?.logs?.[0]
+    const logPayload = req.url === TELEMETRY ? body?.payload?.logs?.[0] : body?.error
     if (!logPayload) {
       res.writeHead(400).end()
       return
     }
 
-    // Only process crash reports (not pings)
-    if (!logPayload.is_crash) {
-      res.writeHead(200).end()
-      return
-    }
-
-    if (!currentTest) {
+    if (!currentTest && logPayload.is_crash) {
       throw new Error('Received unexpected crash report with no active test.')
     }
 
     res.writeHead(200).end()
 
-    const tags = logPayload.tags ? logPayload.tags.split(',') : []
-
-    currentTest(logPayload, tags)
+    const tags = (req.url === TELEMETRY ? logPayload.tags : body.ddtags)?.split(',') ?? []
+    currentTest?.({ endpoint: req.url, raw, logPayload, tags })
   })
 })
 
@@ -97,38 +93,28 @@ server.listen(async () => {
   await testWasmOobThenKilledSegfault()
   await testWasmOobThenKilledSigbus()
   await testWasmOobAppNeedsTrapHandler()
-  await testUnhandledError('uncaught-exception', 'app-uncaught-exception', {
-    expectedType: 'TypeError',
-    expectedMessage: 'something went wrong',
-    expectedFrame: 'myFaultyFunction',
-  })
-  await testUnhandledError('uncaught-exception-cross-context', 'app-uncaught-exception-cross-context', {
-    expectedType: 'TypeError',
-    expectedMessage: 'cross-realm failure',
-    expectedFrame: 'customerVmHandler',
-  })
-  await testUnhandledError('uncaught-exception-proxy-error', 'app-uncaught-exception-proxy-error', {
-    expectedType: 'TypeError',
-    expectedMessage: 'proxied failure',
-    expectedFrame: 'customerProxyHandler',
-  })
-  await testUnhandledNonError('uncaught-exception-non-error', 'app-uncaught-exception-non-error', {
-    expectedFallbackType: 'uncaughtException',
-    expectedValue: 'a plain string error',
-  })
-  await testUnhandledError('unhandled-rejection', 'app-unhandled-rejection', {
-    expectedType: 'Error',
-    expectedMessage: 'async went wrong',
-    expectedFrame: 'myAsyncFaultyFunction',
-  })
-  // Node wraps non-Error rejections in an Error with name 'UnhandledPromiseRejection'
-  // before passing to uncaughtExceptionMonitor, so this hits the Error path.
-  // However, this test case rejects with a plain string, so the wrapped Error object has useless
-  // stack trace
-  await testUnhandledError('unhandled-rejection-non-error', 'app-unhandled-rejection-non-error', {
-    expectedType: 'UnhandledPromiseRejection',
-    expectedMessage: 'a plain string rejection',
-  })
+  await testUnhandledError('app-uncaught-exception', 'TypeError', 'myFaultyFunction')
+  await testUnhandledError('app-uncaught-exception getter', 'TypeError', 'myFaultyFunction')
+  await testUnhandledError('app-uncaught-exception formatter', 'TypeError', 'myFaultyFunction')
+  await testUnhandledError('app-uncaught-exception name', 'uncaughtException', 'myFaultyFunction')
+  await testUnhandledError('app-uncaught-exception rejection-name', 'UnhandledPromiseRejection', 'myFaultyFunction')
+  await testUnhandledError('app-uncaught-exception zero-limit', 'TypeError', 'myFaultyFunction')
+  await testUnhandledError('app-uncaught-exception formatted', 'TypeError')
+  await testUnhandledError('app-uncaught-exception locked', 'TypeError')
+  await testUnhandledError('app-uncaught-exception fake', 'TypeError')
+  // vm.runInNewContext decorates the stack before the monitor runs.
+  await testUnhandledError('app-uncaught-exception-cross-context', 'TypeError')
+  // Only the direct throw has a verifiable identity. Never enter a proxy's stack trap.
+  await testUnhandledError('app-uncaught-exception-proxy-error direct', 'TypeError', 'customerProxyHandler')
+  await testUnhandledError('app-uncaught-exception-proxy-error', 'TypeError')
+  await testUnhandledError('app-uncaught-exception-proxy-error before', 'TypeError')
+  await testUnhandledError('app-uncaught-exception-proxy-error delegate', 'TypeError')
+  await testUnhandledError('app-uncaught-exception-non-error', 'uncaughtException')
+  await testUnhandledError('app-uncaught-exception-non-error object', 'uncaughtException')
+  await testUnhandledError('app-unhandled-rejection', 'Error', 'myAsyncFaultyFunction')
+  await testUnhandledError('app-unhandled-rejection name', 'unhandledRejection', 'myAsyncFaultyFunction')
+  // Node wraps a rejected string before passing it to the monitor.
+  await testUnhandledError('app-unhandled-rejection-non-error', 'UnhandledPromiseRejection')
 
   clearTimeout(timeout)
   server.close()
@@ -170,7 +156,7 @@ function sendReceiverRequest (body) {
     const request = http.request({
       port: PORT,
       method: 'POST',
-      path: '/telemetry/proxy/api/v2/apmtelemetry',
+      path: TELEMETRY,
       headers: { 'content-type': 'application/json' },
     }, (response) => {
       if (response.statusCode === undefined) {
@@ -191,7 +177,9 @@ function sendReceiverRequest (body) {
 async function testSegfault () {
   console.log('Running test: testSegfault')
 
-  const { logPayload, tags } = await runApp('app-seg-fault')
+  const { reports } = await runAppCollectingReports('app-seg-fault')
+  assert.strictEqual(reports.length, 1)
+  const [{ logPayload, tags }] = reports
   const stackTrace = JSON.parse(logPayload.message).error.stack.frames
   const boomFrame = stackTrace.find(frame => frame.function?.toLowerCase().includes('segfaultify'))
 
@@ -276,81 +264,54 @@ async function testWasmOobAppNeedsTrapHandler () {
   assert.strictEqual(reports.length, 0, `[wasm-oob-control] Expected no crash report, got ${reports.length}.`)
 }
 
-async function testUnhandledError (label, script, { expectedType, expectedMessage, expectedFrame }) {
-  console.log('Running test: testUnhandledError', label)
+async function testUnhandledError (script, expectedType, expectedFrame) {
+  console.log('Running test: testUnhandledError', script)
+  // Exception fixtures wait for the receiver before exiting.
+  const { events, code, stderr } = await runAppCollectingReports(script, 0)
+  assert.strictEqual(code, 1, stderr)
+  if (script === 'app-uncaught-exception') assert.match(stderr, /TypeError: CT_PRIVATE_MESSAGE/)
 
-  const { logPayload } = await runApp(script)
-  const crashReport = JSON.parse(logPayload.message)
+  for (const endpoint of [TELEMETRY, ERRORS_INTAKE]) {
+    const received = events.filter(event => event.endpoint === endpoint)
+    const pings = received.filter(event => !event.logPayload.is_crash && event.tags.includes('is_crash_ping:true'))
+    assert.strictEqual(pings.length, 1, `${endpoint} ping`)
+    assert.strictEqual(received.filter(event => event.logPayload.is_crash).length, 1, `${endpoint} report`)
+  }
+  for (const { endpoint, raw, logPayload } of events) {
+    assert.doesNotMatch(raw, /CT_PRIVATE_/)
+    const payload = endpoint === TELEMETRY ? JSON.parse(logPayload.message) : logPayload
+    const diagnostic = payload.error ?? payload
+    assert(diagnostic.message.includes(`type '${expectedType}'. Message: <no message>`), diagnostic.message)
+    if (!logPayload.is_crash) continue
 
-  assert(crashReport.error.message.includes(expectedType), `[${label}] Expected exception type "${expectedType}" not found in message.`)
-  assert(crashReport.error.message.includes(expectedMessage), `[${label}] Expected exception message "${expectedMessage}" not found.`)
-  if (expectedFrame) {
-    const frame = crashReport.error.stack.frames.find(f => f.function && f.function.includes(expectedFrame))
-    assert(frame, `[${label}] Expected stack frame for ${expectedFrame} not found.`)
+    if (expectedFrame) {
+      const { frames, incomplete } = diagnostic.stack
+      assert.strictEqual(incomplete, false)
+      assert.strictEqual(frames[0].function, expectedFrame)
+      assert.strictEqual(path.basename(frames[0].file), `${script.split(' ', 1)[0]}.js`)
+      assert(frames[0].line > 0 && frames[0].column > 0)
+    } else if (endpoint === TELEMETRY) {
+      assert.strictEqual(diagnostic.stack.incomplete, true)
+      assert.deepStrictEqual(diagnostic.stack.frames, [])
+    } else {
+      // Errors intake omits empty stacks.
+      assert.strictEqual(diagnostic.stack, undefined)
+    }
   }
 }
 
-async function testUnhandledNonError (label, script, { expectedFallbackType, expectedValue }) {
-  console.log('Running test: testUnhandledNonError', label)
-
-  const { logPayload } = await runApp(script)
-  const crashReport = JSON.parse(logPayload.message)
-
-  assert(crashReport.error.message.includes(expectedFallbackType), `[${label}] Expected fallback type "${expectedFallbackType}" not found in message.`)
-  assert(crashReport.error.message.includes(expectedValue), `[${label}] Expected stringified value "${expectedValue}" not found in message.`)
-  assert.strictEqual(crashReport.error.stack.frames.length, 0, `[${label}] Expected empty stack trace but got ${crashReport.error.stack.frames.length} frames.`)
-}
-
-function runApp (script) {
+function runAppCollectingReports (command, gracePeriod = 2000) {
   return new Promise((resolve, reject) => {
-    let closeTimer
-    let done = false
-
-    const child = exec(`node ${script}`, getExecOptions({
-      env: { ...process.env, PORT },
-    }))
-
-    child.on('error', (err) => {
-      cleanup()
-      reject(new Error(`Child process for "${script}" failed to start`, { cause: err }))
-    })
-
-    child.on('close', (code, signal) => {
-      if (done) return
-      // Allow a grace period for the crash report HTTP request to arrive
-      // after the child process exits (e.g. segfault sends report then dies).
-      closeTimer = setTimeout(() => {
-        const reason = signal ? `signal ${signal}` : `exit code ${code}`
-        reject(new Error(`Child process for "${script}" exited with ${reason} before sending a crash report`))
-      }, 5000)
-    })
-
-    currentTest = (logPayload, tags) => {
-      cleanup()
-      currentTest = undefined
-      resolve({ logPayload, tags })
-    }
-
-    function cleanup () {
-      clearTimeout(closeTimer)
-      done = true
-    }
-  })
-}
-
-/**
- * Runs the app to its end and returns every crash report it sent, and its exit code.
- * @param {string} command node options, script and arguments
- * @returns {Promise<{ reports: { logPayload: object, tags: string[] }[], code: number | null }>}
- */
-function runAppCollectingReports (command) {
-  return new Promise((resolve, reject) => {
-    const reports = []
-    currentTest = (logPayload, tags) => reports.push({ logPayload, tags })
+    const events = []
+    currentTest = event => events.push(event)
 
     const child = exec(`node ${command}`, getExecOptions({
       env: { ...process.env, PORT },
     }))
+    let stderr = ''
+    child.stderr.on('data', (chunk) => {
+      stderr += chunk
+    })
 
     child.on('error', (err) => {
       currentTest = undefined
@@ -361,8 +322,9 @@ function runAppCollectingReports (command) {
       // Grace period for a crash report sent just before the process died.
       setTimeout(() => {
         currentTest = undefined
-        resolve({ reports, code })
-      }, 2000)
+        const reports = events.filter(event => event.endpoint === TELEMETRY && event.logPayload.is_crash)
+        resolve({ reports, events, code, stderr })
+      }, gracePeriod)
     })
   })
 }

@@ -14,7 +14,9 @@ process.on('uncaughtExceptionMonitor', (e, origin) => {
 })
 
 async function myAsyncFaultyFunction () {
-  throw new Error('async went wrong')
+  const error = new Error('CT_PRIVATE_ASYNC\n    at CT_PRIVATE_ASYNC_FRAME (/async.js:1:2)')
+  if (process.argv[2] === 'name') Object.defineProperty(error, 'name', { value: 'CT_PRIVATE_ASYNC_NAME' })
+  throw error
 }
 
 myAsyncFaultyFunction() // eslint-disable-line unicorn/prefer-top-level-await

@@ -20,7 +20,7 @@ function reportUncaughtException (error, origin) {
 }
 
 function customerVmHandler () {
-  vm.runInNewContext('throw new TypeError("cross-realm failure")')
+  vm.runInNewContext(String.raw`throw new TypeError("CT_PRIVATE_VM\n    at CT_PRIVATE_VM_FRAME (/vm.js:1:2)")`)
 }
 
 process.on('uncaughtExceptionMonitor', reportUncaughtException)

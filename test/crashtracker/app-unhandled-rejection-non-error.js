@@ -13,4 +13,4 @@ process.on('uncaughtExceptionMonitor', (e, origin) => {
   crashtracker.reportUncaughtExceptionMonitor(e, origin)
 })
 
-Promise.reject('a plain string rejection')
+Promise.reject('CT_PRIVATE_REJECTION')
