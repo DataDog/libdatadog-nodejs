@@ -26,7 +26,7 @@ function getErrorProperty (target, property) {
 }
 
 function customerProxyHandler () {
-  const error = new TypeError('proxied failure')
+  const error = new TypeError('CT_PRIVATE_PROXY\n    at CT_PRIVATE_PROXY_FRAME (/proxy.js:1:2)')
   throw new Proxy(error, { get: getErrorProperty })
 }
 

@@ -34,3 +34,10 @@ process discovery, the legacy pipeline, and library configuration.
 Platform-native extensions are combined under platform-specific directories
 in `prebuilds`. Standalone WASM modules are stored under capability-specific
 directories in the same location.
+
+Crash tracking reports known JavaScript error types or a fixed origin, without
+exception messages or thrown values. The uncaught exception monitor collects
+structured V8 call sites only while reporting. If a stack has already been
+formatted (for example, by `vm.runInNewContext`), message lines cannot be
+distinguished from frames. The binding omits those frames and marks the stack
+incomplete.
