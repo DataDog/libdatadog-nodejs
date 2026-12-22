@@ -39,5 +39,6 @@ Crash tracking reports known JavaScript error types or a fixed origin, without
 exception messages or thrown values. The uncaught exception monitor collects
 structured V8 call sites only while reporting. If a stack has already been
 formatted (for example, by `vm.runInNewContext`), message lines cannot be
-distinguished from frames. The binding omits those frames and marks the stack
-incomplete.
+distinguished from frames. A proxy or custom stack getter can also return
+another error's frames. The binding omits unverifiable frames and marks the
+stack incomplete.

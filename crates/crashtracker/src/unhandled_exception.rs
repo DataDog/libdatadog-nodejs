@@ -40,7 +40,8 @@ fn report_unhandled(env: &Env, error: Unknown, origin: &str) -> napi::Result<()>
     let (name, frames) = error_details(env, error).unwrap_or_default();
     let kind = exception_type(name.as_deref(), origin);
     // Node's wrapper for a rejected non-Error has no application throw site.
-    let stacktrace = if frames.is_empty() || kind == "UnhandledPromiseRejection" {
+    let wrapped_rejection = origin == "unhandledRejection" && kind == "UnhandledPromiseRejection";
+    let stacktrace = if frames.is_empty() || wrapped_rejection {
         StackTrace::new_incomplete()
     } else {
         StackTrace::from_frames(frames, false)

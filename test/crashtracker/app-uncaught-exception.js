@@ -23,8 +23,10 @@ if (mode === 'formatter' || mode === 'locked') {
 
 process.on('uncaughtExceptionMonitor', (e, origin) => {
   const original = Object.getOwnPropertyDescriptor(Error, 'prepareStackTrace')
+  const limit = Object.getOwnPropertyDescriptor(Error, 'stackTraceLimit')
   crashtracker.reportUncaughtExceptionMonitor(e, origin)
   assert.deepEqual(Object.getOwnPropertyDescriptor(Error, 'prepareStackTrace'), original)
+  assert.deepEqual(Object.getOwnPropertyDescriptor(Error, 'stackTraceLimit'), limit)
   assert.equal(messageReads, 0)
   if (mode === 'formatter' || mode === 'locked') assert.equal(e.stack, 'CT_PRIVATE_FORMATTER')
 })
@@ -32,6 +34,14 @@ process.on('uncaughtExceptionMonitor', (e, origin) => {
 function myFaultyFunction () {
   const error = new TypeError('CT_PRIVATE_MESSAGE\n    at CT_PRIVATE_FRAME (/CT_PRIVATE_FILE.js:1:2)')
   switch (mode) {
+    case 'zero-limit': {
+      Object.defineProperty(Error, 'stackTraceLimit', { value: 0, writable: false })
+      break
+    }
+    case 'rejection-name': {
+      Object.defineProperty(error, 'name', { value: 'UnhandledPromiseRejection' })
+      break
+    }
     case 'name': {
       Object.defineProperty(error, 'name', { value: 'CT_PRIVATE_NAME' })
       break

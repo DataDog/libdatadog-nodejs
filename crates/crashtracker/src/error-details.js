@@ -11,49 +11,46 @@
     // A getter or proxy can throw. The binding supplies a fixed fallback.
   }
 
+  // A proxy can forward .stack to any Error. Node-API cannot verify its target.
+  if (!isNativeError) return result
+
   // Never use the value of .stack: multiline messages can look exactly like frames.
   // Interrupt lazy formatting so V8 doesn't cache our result in the application's Error.
   const stop = new Error('Stop stack formatting')
-  let sites
-  function capture (target) {
-    sites = undefined
-    try {
-      void target.stack
-    } catch (error) {
-      if (error === stop) return sites
-    }
-  }
-
   const original = Object.getOwnPropertyDescriptor(Error, 'prepareStackTrace')
   if (original && !original.writable) return result
 
   try {
+    let sites
     Object.defineProperty(Error, 'prepareStackTrace', {
       configurable: true,
       value (target, frames) {
-        // For forwarding proxies V8 receives the underlying Error.
-        if (target === stop || target === thrown || !isNativeError) sites = frames
+        if (target !== thrown) return original?.value?.call(Error, target, frames)
+        sites = frames
         throw stop
       },
     })
-    let sample
-    let trace
     try {
-      sample = capture(stop)?.[0]
-      trace = capture(thrown)
+      // Older V8 materializes the stack when reading the descriptor. Newer V8
+      // exposes a getter. Only invoke V8's own getter, never an application's.
+      // Its identity is independent of the current Error.stackTraceLimit.
+      const stack = Object.getOwnPropertyDescriptor(thrown, 'stack')
+      if (stack?.get && stack.get === Object.getOwnPropertyDescriptor(stop, 'stack')?.get) {
+        stack.get.call(thrown)
+      }
+    } catch (error) {
+      if (error !== stop) return result
     } finally {
       if (original) Object.defineProperty(Error, 'prepareStackTrace', original)
       else Reflect.deleteProperty(Error, 'prepareStackTrace')
     }
 
-    // Use the native CallSite methods, which reject fabricated receivers.
-    if (!sample || !trace) return result
-    const site = Object.getPrototypeOf(sample)
-    result.frames = Array.from(trace, frame => ({
-      function: site.getFunctionName.call(frame),
-      file: site.getFileName.call(frame),
-      line: site.getLineNumber.call(frame),
-      column: site.getColumnNumber.call(frame),
+    if (!sites) return result
+    result.frames = sites.map(frame => ({
+      function: frame.getFunctionName(),
+      file: frame.getFileName(),
+      line: frame.getLineNumber(),
+      column: frame.getColumnNumber(),
     }))
   } catch {
     // A locked formatter or invalid call site leaves the stack incomplete.
