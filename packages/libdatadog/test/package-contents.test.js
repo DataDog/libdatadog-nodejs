@@ -63,6 +63,23 @@ test('published packages contain only the intended artifacts', () => {
     'package must not contain generated backend artifacts')
 })
 
+test('published packages include license files', () => {
+  const repositoryRoot = path.join(packageRoot, '..', '..')
+
+  for (const directory of [packageRoot, wasmPackageRoot]) {
+    const names = new Set(pack(directory).files.map(file => file.path))
+
+    for (const file of ['LICENSE', 'NOTICE']) {
+      assert(names.has(file), `${directory} must publish ${file}`)
+      assert.strictEqual(
+        fs.readFileSync(path.join(directory, file), 'utf8'),
+        fs.readFileSync(path.join(repositoryRoot, file), 'utf8'),
+        `${file} must match the repository root`,
+      )
+    }
+  }
+})
+
 test('installed package uses its WASM dependency', () => {
   const temporaryRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'libdatadog-install-'))
   const installRoot = path.join(temporaryRoot, 'consumer')
