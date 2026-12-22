@@ -8,7 +8,7 @@ description = "Wasm binding for libdatadog's remote config client"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
-libdd-remote-config = { git = "https://github.com/DataDog/libdatadog.git", tag = "v52.0.0", default-features = false, features = ["client", "agentless"] }
+libdd-remote-config = { git = "https://github.com/DataDog/libdatadog.git", tag = "v54.0.0", default-features = false, features = ["client", "agentless"] }
 libdd-types = { git = "https://github.com/DataDog/libdatadog.git", tag = "v52.0.0", default-features = false, features = ["std"] }
 libdatadog-nodejs-capabilities = { path = "../capabilities" }
 

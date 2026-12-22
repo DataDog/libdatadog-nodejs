@@ -6,7 +6,7 @@ publish = false
 
 [dependencies.libdd-data-pipeline-core]
 git = "https://github.com/DataDog/libdatadog.git"
-tag = "v52.0.0"
+tag = "v54.0.0"
 default-features = false
 
 [dependencies.libdd-trace-obfuscation]
