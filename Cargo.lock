@@ -616,8 +616,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "300e883d756b2e4ec94e02791f39b04b522276138852cfc41d9fb7e904106099"
 dependencies = [
  "cfg-if",
+ "js-sys",
  "libc",
  "r-efi",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -642,7 +644,7 @@ dependencies = [
  "fnv",
  "futures-core",
  "futures-sink",
- "http 1.5.0",
+ "http 1.6.0",
  "indexmap",
  "slab",
  "tokio",
@@ -686,9 +688,9 @@ dependencies = [
 
 [[package]]
 name = "http"
-version = "1.5.0"
+version = "1.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "918d3568bebf352712bc2ef3d46a8bcf1a75b373be6539de198e9105cbbf9ce0"
+checksum = "a07dc2d082802d1782faa5b3c8ac252f3a4fc89f51e76c3f37dc2d1a5b857c05"
 dependencies = [
  "bytes",
  "itoa 1.0.18",
@@ -701,7 +703,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ca2a8f2913ee65f60facd6a5905613afaa448497a0230cc41ce022d93290bc2c"
 dependencies = [
  "bytes",
- "http 1.5.0",
+ "http 1.6.0",
 ]
 
 [[package]]
@@ -712,7 +714,7 @@ checksum = "23169fe34a5fbcdd3f3862e78fb9b6fccd5f02a6dc6f732547005d45631ce71c"
 dependencies = [
  "bytes",
  "futures-core",
- "http 1.5.0",
+ "http 1.6.0",
  "http-body",
  "pin-project-lite",
 ]
@@ -734,7 +736,7 @@ dependencies = [
  "futures-channel",
  "futures-core",
  "h2",
- "http 1.5.0",
+ "http 1.6.0",
  "http-body",
  "httparse",
  "itoa 1.0.18",
@@ -750,7 +752,7 @@ version = "0.27.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "33ca68d021ef39cf6463ab54c1d0f5daf03377b70561305bb89a8f83aab66e0f"
 dependencies = [
- "http 1.5.0",
+ "http 1.6.0",
  "hyper",
  "hyper-util",
  "rustls",
@@ -769,7 +771,7 @@ dependencies = [
  "bytes",
  "futures-channel",
  "futures-util",
- "http 1.5.0",
+ "http 1.6.0",
  "http-body",
  "hyper",
  "ipnet",
@@ -1047,7 +1049,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "bytes",
- "http 1.5.0",
+ "http 1.6.0",
  "js-sys",
  "libdd-capabilities",
  "wasm-bindgen",
@@ -1062,7 +1064,7 @@ dependencies = [
  "bytes",
  "futures",
  "getrandom 0.2.17",
- "http 1.5.0",
+ "http 1.6.0",
  "js-sys",
  "libdatadog-data-pipeline",
  "libdd-capabilities",
@@ -1091,7 +1093,7 @@ dependencies = [
  "bytes",
  "futures-channel",
  "futures-util",
- "http 1.5.0",
+ "http 1.6.0",
  "thiserror 2.0.20",
 ]
 
@@ -1102,7 +1104,7 @@ source = "git+https://github.com/DataDog/libdatadog.git?tag=v52.0.0#1cff75afb822
 dependencies = [
  "anyhow",
  "bytes",
- "http 1.5.0",
+ "http 1.6.0",
  "http-body-util",
  "libdd-capabilities",
  "libdd-networking",
@@ -1121,7 +1123,7 @@ dependencies = [
  "cc",
  "chrono",
  "errno",
- "http 1.5.0",
+ "http 1.6.0",
  "libc",
  "libdd-capabilities",
  "libdd-capabilities-impl",
@@ -1166,7 +1168,7 @@ dependencies = [
  "either",
  "futures",
  "h2",
- "http 1.5.0",
+ "http 1.6.0",
  "http-body-util",
  "hyper",
  "hyper-util",
@@ -1206,7 +1208,7 @@ version = "5.0.0"
 source = "git+https://github.com/DataDog/libdatadog.git?tag=v52.0.0#1cff75afb82232eb1e7746c3c2531632628ffece"
 dependencies = [
  "anyhow",
- "http 1.5.0",
+ "http 1.6.0",
  "libdd-capabilities",
  "libdd-host-identity",
  "libdd-regex",
@@ -1234,7 +1236,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "cadence",
- "http 1.5.0",
+ "http 1.6.0",
  "libdd-networking",
  "libdd-process-utils",
  "libdd-shared-runtime",
@@ -1262,7 +1264,7 @@ name = "libdd-host-identity"
 version = "0.1.0"
 source = "git+https://github.com/DataDog/libdatadog.git?tag=v52.0.0#1cff75afb82232eb1e7746c3c2531632628ffece"
 dependencies = [
- "http 1.5.0",
+ "http 1.6.0",
  "libc",
  "libdd-env",
  "libdd-regex",
@@ -1305,7 +1307,7 @@ dependencies = [
  "bytes",
  "futures",
  "hex",
- "http 1.5.0",
+ "http 1.6.0",
  "http-body",
  "http-body-util",
  "hyper",
@@ -1360,7 +1362,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.2.17",
  "hashbrown",
- "http 1.5.0",
+ "http 1.6.0",
  "http-body-util",
  "libdd-capabilities",
  "libdd-capabilities-impl",
@@ -1414,7 +1416,7 @@ dependencies = [
  "bytes",
  "futures",
  "hashbrown",
- "http 1.5.0",
+ "http 1.6.0",
  "libc",
  "libdd-capabilities",
  "libdd-ddsketch",
@@ -1514,7 +1516,7 @@ dependencies = [
  "async-trait",
  "futures",
  "hashbrown",
- "http 1.5.0",
+ "http 1.6.0",
  "libdd-capabilities",
  "libdd-capabilities-impl",
  "libdd-ddsketch",
@@ -1548,7 +1550,7 @@ dependencies = [
  "getrandom 0.2.17",
  "hashbrown",
  "hex",
- "http 1.5.0",
+ "http 1.6.0",
  "http-body",
  "http-body-util",
  "indexmap",
@@ -1612,7 +1614,7 @@ dependencies = [
  "arc-swap",
  "const_format",
  "hex",
- "http 1.5.0",
+ "http 1.6.0",
  "serde",
  "static_assertions",
 ]
@@ -1743,9 +1745,9 @@ dependencies = [
 
 [[package]]
 name = "napi"
-version = "3.17.0"
+version = "3.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6590f9ebfdb0a83d95f51418a2553ddc15351f56777059f63ef4f77f7453aa07"
+checksum = "375610d07c1152da6cb7c174ff8b472da3b0d0704f241ec7b5b249fc33574b92"
 dependencies = [
  "bitflags",
  "ctor",
@@ -1761,15 +1763,15 @@ dependencies = [
 
 [[package]]
 name = "napi-build"
-version = "2.7.0"
+version = "2.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "adb4c45ca811160461dba7eccc68b66702ddb5c9f30afb16007caac3c0eb6e2a"
+checksum = "d4a94ab2e0453ba72a1b372760a03b5d39f4b618f55b3e1be1462e9b624adba8"
 
 [[package]]
 name = "napi-derive"
-version = "3.8.0"
+version = "3.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "60484ef47346bd235846174aadcafbad82c419d269c77ad61e942bd2eb743897"
+checksum = "466a9ca9b2cda48ad5382a9fcef2d195e6653a0e3b9868b5e09c385020f33035"
 dependencies = [
  "convert_case",
  "napi-derive-backend",
@@ -2911,7 +2913,7 @@ checksum = "ac2a5518c70fa84342385732db33fb3f44bc4cc748936eb5833d2df34d6445ef"
 dependencies = [
  "base64",
  "bytes",
- "http 1.5.0",
+ "http 1.6.0",
  "http-body",
  "http-body-util",
  "percent-encoding",
@@ -3028,14 +3030,24 @@ checksum = "b6c140620e7ffbb22c2dee59cafe6084a59b5ffc27a8859a5f0d494b5d52b6be"
 
 [[package]]
 name = "uuid"
-version = "1.29.3"
+version = "1.30.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
+checksum = "22fba122fa19a06b197404c06a270ca3f71336b6be37e3caacbb1f8060bd844b"
 dependencies = [
  "getrandom 0.4.3",
  "js-sys",
  "serde_core",
+ "uuid-rng-internal",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "uuid-rng-internal"
+version = "1.30.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d90d96a7f8195eef73b28dbfe2934da0b4c8b605407bf8c6abd58d7e00ed68cb"
+dependencies = [
+ "getrandom 0.4.3",
 ]
 
 [[package]]
